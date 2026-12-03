@@ -4,6 +4,7 @@ import com.github.javaparser.ast.CompilationUnit;
 import com.github.javaparser.ast.Modifier;
 import com.github.javaparser.ast.body.ClassOrInterfaceDeclaration;
 import com.github.javaparser.ast.body.MethodDeclaration;
+import com.github.javaparser.ast.nodeTypes.NodeWithAnnotations;
 import com.github.javaparser.ast.visitor.VoidVisitorAdapter;
 import testsmell.AbstractSmell;
 import testsmell.SmellyElement;
@@ -46,11 +47,18 @@ public class IgnoredTest extends AbstractSmell {
         TestClass testClass;
 
         /**
-         * This method will check if the class has the @Ignore annotation
+         * JUnit 4 marks skipped tests with @Ignore; JUnit 5 uses @Disabled.
+         */
+        private boolean isIgnored(NodeWithAnnotations<?> n) {
+            return n.getAnnotationByName("Ignore").isPresent() || n.getAnnotationByName("Disabled").isPresent();
+        }
+
+        /**
+         * This method will check if the class has the @Ignore (JUnit 4) or @Disabled (JUnit 5) annotation
          */
         @Override
         public void visit(ClassOrInterfaceDeclaration n, Void arg) {
-            if (n.getAnnotationByName("Ignore").isPresent()) {
+            if (isIgnored(n)) {
                 testClass = new TestClass(n.getNameAsString());
                 testClass.setHasSmell(true);
                 smellyElementsSet.add(testClass);
@@ -64,10 +72,10 @@ public class IgnoredTest extends AbstractSmell {
         @Override
         public void visit(MethodDeclaration n, Void arg) {
 
-            //JUnit 4
-            //check if test method has Ignore annotation
+            //JUnit 4 and JUnit 5
+            //check if test method has Ignore or Disabled annotation
             if (n.getAnnotationByName("Test").isPresent()) {
-                if (n.getAnnotationByName("Ignore").isPresent()) {
+                if (isIgnored(n)) {
                     testMethod = new TestMethod(n.getNameAsString());
                     testMethod.setSmell(true);
                     smellyElementsSet.add(testMethod);
