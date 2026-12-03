@@ -20,7 +20,11 @@ class Detection(private val project: String,
         val tempFile: TestFile = testSmellDetector.detectSmells(testFile)
 
         val smellLists: List<String> = testSmellDetector.testSmellNames
-        val smellValues: List<Any> = tempFile.testSmells.map { getSmellValue.invoke(it) }
+        // A smell is null when it could not be analysed, e.g. one that needs the production class
+        // when none was given. Report it as an empty value instead of failing the whole run.
+        val smellValues: List<Any> = tempFile.testSmells.map { smell: AbstractSmell? ->
+            if (smell == null) "" else getSmellValue.invoke(smell)
+        }
 
         val outputs: List<Pair<String, String>> = smellLists.zip(smellValues.map { e -> e.toString() })
 
