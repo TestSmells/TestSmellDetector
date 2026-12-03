@@ -8,9 +8,9 @@ import testsmell.AbstractSmell;
 import testsmell.SmellyElement;
 import testsmell.TestMethod;
 import testsmell.Util;
+import thresholds.Thresholds;
 
 import java.io.FileNotFoundException;
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -20,10 +20,10 @@ import java.util.List;
  */
 public class AssertionRoulette extends AbstractSmell {
 
-    private List<SmellyElement> smellyElementList;
+    private int assertionsCount = 0;
 
-    public AssertionRoulette() {
-        smellyElementList = new ArrayList<>();
+    public AssertionRoulette(Thresholds thresholds) {
+        super(thresholds);
     }
 
     /**
@@ -35,14 +35,6 @@ public class AssertionRoulette extends AbstractSmell {
     }
 
     /**
-     * Returns true if any of the elements has a smell
-     */
-    @Override
-    public boolean getHasSmell() {
-        return smellyElementList.stream().filter(x -> x.getHasSmell()).count() >= 1;
-    }
-
-    /**
      * Analyze the test file for test methods for multiple assert statements without an explanation/message
      */
     @Override
@@ -50,21 +42,18 @@ public class AssertionRoulette extends AbstractSmell {
         AssertionRoulette.ClassVisitor classVisitor;
         classVisitor = new AssertionRoulette.ClassVisitor();
         classVisitor.visit(testFileCompilationUnit, null);
+        assertionsCount = classVisitor.overallAssertions;
     }
 
-    /**
-     * Returns the set of analyzed elements (i.e. test methods)
-     */
-    @Override
-    public List<SmellyElement> getSmellyElements() {
-        return smellyElementList;
+    public int getAssertionsCount() {
+        return assertionsCount;
     }
-
 
     private class ClassVisitor extends VoidVisitorAdapter<Void> {
         private MethodDeclaration currentMethod = null;
         private int assertNoMessageCount = 0;
         private int assertCount = 0;
+        private int overallAssertions = 0;
         TestMethod testMethod;
 
         // examine all methods in the test class
@@ -73,22 +62,27 @@ public class AssertionRoulette extends AbstractSmell {
             if (Util.isValidTestMethod(n)) {
                 currentMethod = n;
                 testMethod = new TestMethod(n.getNameAsString());
-                testMethod.setHasSmell(false); //default value is false (i.e. no smell)
+                testMethod.setSmell(false); //default value is false (i.e. no smell)
                 super.visit(n, arg);
 
+                boolean isSmelly = assertNoMessageCount >= thresholds.getAssertionRoulette();
 
+                //the method has a smell if there is more than 1 call to production methods
+                testMethod.setSmell(isSmelly);
                 // if there is only 1 assert statement in the method, then a explanation message is not needed
                 if (assertCount == 1)
-                    testMethod.setHasSmell(false);
-                else if (assertNoMessageCount >= 1) //if there is more than one assert statement, then all the asserts need to have an explanation message
-                    testMethod.setHasSmell(true);
+                    testMethod.setSmell(false);
+                //if there is more than one assert statement, then all the asserts need to have an explanation message
+                else if (isSmelly) {
+                    testMethod.setSmell(true);
+                }
 
                 testMethod.addDataItem("AssertCount", String.valueOf(assertNoMessageCount));
-
-                smellyElementList.add(testMethod);
+                smellyElementsSet.add(testMethod);
 
                 //reset values for next method
                 currentMethod = null;
+                overallAssertions += assertCount;
                 assertCount = 0;
                 assertNoMessageCount = 0;
             }
@@ -104,6 +98,7 @@ public class AssertionRoulette extends AbstractSmell {
                         n.getNameAsString().startsWith(("assertEquals")) ||
                         n.getNameAsString().startsWith(("assertNotSame")) ||
                         n.getNameAsString().startsWith(("assertSame")) ||
+                        n.getNameAsString().startsWith("assertThrows") ||
                         n.getNameAsString().startsWith(("assertThat"))) {
                     assertCount++;
                     // assert methods that do not contain a message

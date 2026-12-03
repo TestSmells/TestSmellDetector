@@ -8,9 +8,11 @@ import com.github.javaparser.ast.body.MethodDeclaration;
 import com.github.javaparser.ast.body.VariableDeclarator;
 import com.github.javaparser.ast.expr.MethodCallExpr;
 import com.github.javaparser.ast.expr.NameExpr;
-import com.github.javaparser.ast.expr.VariableDeclarationExpr;
 import com.github.javaparser.ast.visitor.VoidVisitorAdapter;
-import testsmell.*;
+import testsmell.AbstractSmell;
+import testsmell.TestMethod;
+import testsmell.Util;
+import thresholds.Thresholds;
 
 import java.io.FileNotFoundException;
 import java.util.ArrayList;
@@ -22,12 +24,12 @@ public class EagerTest extends AbstractSmell {
     private static final String TEST_FILE = "Test";
     private static final String PRODUCTION_FILE = "Production";
     private String productionClassName;
-    private List<SmellyElement> smellyElementList;
     private List<MethodDeclaration> productionMethods;
+    private int eagerCount;
 
-    public EagerTest() {
+    public EagerTest(Thresholds thresholds) {
+        super(thresholds);
         productionMethods = new ArrayList<>();
-        smellyElementList = new ArrayList<>();
     }
 
     /**
@@ -36,14 +38,6 @@ public class EagerTest extends AbstractSmell {
     @Override
     public String getSmellName() {
         return "Eager Test";
-    }
-
-    /**
-     * Returns true if any of the elements has a smell
-     */
-    @Override
-    public boolean getHasSmell() {
-        return smellyElementList.stream().filter(x -> x.getHasSmell()).count() >= 1;
     }
 
     /**
@@ -62,17 +56,12 @@ public class EagerTest extends AbstractSmell {
 
         classVisitor = new EagerTest.ClassVisitor(TEST_FILE);
         classVisitor.visit(testFileCompilationUnit, null);
-
+        eagerCount = classVisitor.overallEager;
     }
 
-    /**
-     * Returns the set of analyzed elements (i.e. test methods)
-     */
-    @Override
-    public List<SmellyElement> getSmellyElements() {
-        return smellyElementList;
+    public int getEagerCount() {
+        return eagerCount;
     }
-
 
     /**
      * Visitor class
@@ -81,6 +70,7 @@ public class EagerTest extends AbstractSmell {
         private MethodDeclaration currentMethod = null;
         TestMethod testMethod;
         private int eagerCount = 0;
+        private int overallEager = 0;
         private List<String> productionVariables = new ArrayList<>();
         private List<String> calledMethods = new ArrayList<>();
         private String fileType;
@@ -115,21 +105,24 @@ public class EagerTest extends AbstractSmell {
                 if (Util.isValidTestMethod(n)) {
                     currentMethod = n;
                     testMethod = new TestMethod(currentMethod.getNameAsString());
-                    testMethod.setHasSmell(false); //default value is false (i.e. no smell)
+                    testMethod.setSmell(false); //default value is false (i.e. no smell)
                     super.visit(n, arg);
 
-                    testMethod.setHasSmell(eagerCount > 1); //the method has a smell if there is more than 1 call to production methods
-                    smellyElementList.add(testMethod);
+                    boolean isSmelly = eagerCount > thresholds.getEagerTest();
+                    //the method has a smell if there is more than 1 call to production methods
+                    testMethod.setSmell(isSmelly);
+                    smellyElementsSet.add(testMethod);
 
                     //reset values for next method
                     currentMethod = null;
+                    overallEager += eagerCount;
                     eagerCount = 0;
                     productionVariables = new ArrayList<>();
                     calledMethods = new ArrayList<>();
                 }
             } else { //collect a list of all public/protected members of the production class
                 for (Modifier modifier : n.getModifiers()) {
-                    if (modifier.name().toLowerCase().equals("public") || modifier.name().toLowerCase().equals("protected")) {
+                    if (modifier.getKeyword() == Modifier.Keyword.PUBLIC || modifier.getKeyword() == Modifier.Keyword.PROTECTED) {
                         productionMethods.add(n);
                     }
                 }

@@ -1,6 +1,7 @@
 package testsmell.smell;
 
 import com.github.javaparser.ast.CompilationUnit;
+import com.github.javaparser.ast.Node;
 import com.github.javaparser.ast.NodeList;
 import com.github.javaparser.ast.body.MethodDeclaration;
 import com.github.javaparser.ast.expr.AnnotationExpr;
@@ -11,6 +12,7 @@ import testsmell.AbstractSmell;
 import testsmell.SmellyElement;
 import testsmell.TestMethod;
 import testsmell.Util;
+import thresholds.Thresholds;
 
 import java.io.FileNotFoundException;
 import java.util.ArrayList;
@@ -19,10 +21,8 @@ import java.util.Optional;
 
 public class UnknownTest extends AbstractSmell {
 
-    private List<SmellyElement> smellyElementList;
-
-    public UnknownTest() {
-        smellyElementList = new ArrayList<>();
+    public UnknownTest(Thresholds thresholds) {
+        super(thresholds);
     }
 
     /**
@@ -31,14 +31,6 @@ public class UnknownTest extends AbstractSmell {
     @Override
     public String getSmellName() {
         return "Unknown Test";
-    }
-
-    /**
-     * Returns true if any of the elements has a smell
-     */
-    @Override
-    public boolean getHasSmell() {
-        return smellyElementList.stream().filter(x -> x.getHasSmell()).count() >= 1;
     }
 
     /**
@@ -51,15 +43,6 @@ public class UnknownTest extends AbstractSmell {
         classVisitor.visit(testFileCompilationUnit, null);
     }
 
-    /**
-     * Returns the set of analyzed elements (i.e. test methods)
-     */
-    @Override
-    public List<SmellyElement> getSmellyElements() {
-        return smellyElementList;
-    }
-
-
     private class ClassVisitor extends VoidVisitorAdapter<Void> {
         private MethodDeclaration currentMethod = null;
         TestMethod testMethod;
@@ -67,33 +50,32 @@ public class UnknownTest extends AbstractSmell {
         boolean hasAssert = false;
         boolean hasExceptionAnnotation = false;
 
-
         // examine all methods in the test class
         @Override
         public void visit(MethodDeclaration n, Void arg) {
             if (Util.isValidTestMethod(n)) {
                 Optional<AnnotationExpr> assertAnnotation = n.getAnnotationByName("Test");
                 if (assertAnnotation.isPresent()) {
-                    for (int i = 0; i < assertAnnotation.get().getNodeLists().size(); i++) {
-                        NodeList<?> c = assertAnnotation.get().getNodeLists().get(i);
-                        for (int j = 0; j < c.size(); j++)
-                            if (c.get(j) instanceof MemberValuePair) {
-                                if (((MemberValuePair) c.get(j)).getName().equals("expected") && ((MemberValuePair) c.get(j)).getValue().toString().contains("Exception"))
-                                    ;
+                    for (Node node : assertAnnotation.get().getChildNodes()) {
+                        if (node instanceof MemberValuePair) {
+                            MemberValuePair pair = (MemberValuePair) node;
+                            if (pair.getName().getIdentifier().equals("expected")
+                                    && pair.getValue().toString().contains("Exception")) {
                                 hasExceptionAnnotation = true;
                             }
+                        }
                     }
                 }
                 currentMethod = n;
                 testMethod = new TestMethod(n.getNameAsString());
-                testMethod.setHasSmell(false); //default value is false (i.e. no smell)
+                testMethod.setSmell(false); //default value is false (i.e. no smell)
                 super.visit(n, arg);
 
-                // if there are duplicate messages, then the smell exists
+                // no assertions and no annotation
                 if (!hasAssert && !hasExceptionAnnotation)
-                    testMethod.setHasSmell(true);
+                    testMethod.setSmell(true);
 
-                smellyElementList.add(testMethod);
+                smellyElementsSet.add(testMethod);
 
                 //reset values for next method
                 currentMethod = null;

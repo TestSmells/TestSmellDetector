@@ -1,9 +1,10 @@
 package testsmell;
 
-import com.github.javaparser.JavaParser;
 import com.github.javaparser.ast.CompilationUnit;
+import com.github.javaparser.ast.body.TypeDeclaration;
 import org.apache.commons.lang3.StringUtils;
 import testsmell.smell.*;
+import thresholds.Thresholds;
 
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
@@ -14,47 +15,47 @@ import java.util.stream.Collectors;
 
 public class TestSmellDetector {
 
-    private List<AbstractSmell> testSmells;
+    private List<SmellFactory> testSmells;
+    private Thresholds thresholds;
 
     /**
-     * Instantiates the various test smell analyzer classes and loads the objects into an List
+     * Instantiates the various test smell analyzer classes and loads the objects into an list.
+     * Each smell analyzer is initialized with a threshold object to set the most appropriate rule for the detection
+     *
+     * @param thresholds it could be the default threshold of the ones defined by Spadini
      */
-    public TestSmellDetector() {
+    public TestSmellDetector(Thresholds thresholds) {
+        this.thresholds = thresholds;
         initializeSmells();
     }
 
-    private void initializeSmells(){
+    private void initializeSmells() {
         testSmells = new ArrayList<>();
-        testSmells.add(new AssertionRoulette());
-        testSmells.add(new ConditionalTestLogic());
-        testSmells.add(new ConstructorInitialization());
-        testSmells.add(new DefaultTest());
-        testSmells.add(new EmptyTest());
-        testSmells.add(new ExceptionCatchingThrowing());
-        testSmells.add(new GeneralFixture());
-        testSmells.add(new MysteryGuest());
-        testSmells.add(new PrintStatement());
-        testSmells.add(new RedundantAssertion());
-        testSmells.add(new SensitiveEquality());
-        testSmells.add(new VerboseTest());
-        testSmells.add(new SleepyTest());
-        testSmells.add(new EagerTest());
-        testSmells.add(new LazyTest());
-        testSmells.add(new DuplicateAssert());
-        testSmells.add(new UnknownTest());
-        testSmells.add(new IgnoredTest());
-        testSmells.add(new ResourceOptimism());
-        testSmells.add(new MagicNumberTest());
-        testSmells.add(new DependentTest());
+        testSmells.add(AssertionRoulette::new);
+        testSmells.add(ConditionalTestLogic::new);
+        testSmells.add(ConstructorInitialization::new);
+        testSmells.add(DefaultTest::new);
+        testSmells.add(EmptyTest::new);
+        testSmells.add(ExceptionCatchingThrowing::new);
+        testSmells.add(GeneralFixture::new);
+        testSmells.add(MysteryGuest::new);
+        testSmells.add(PrintStatement::new);
+        testSmells.add(RedundantAssertion::new);
+        testSmells.add(SensitiveEquality::new);
+        testSmells.add(VerboseTest::new);
+        testSmells.add(SleepyTest::new);
+        testSmells.add(EagerTest::new);
+        testSmells.add(LazyTest::new);
+        testSmells.add(DuplicateAssert::new);
+        testSmells.add(UnknownTest::new);
+        testSmells.add(IgnoredTest::new);
+        testSmells.add(ResourceOptimism::new);
+        testSmells.add(MagicNumberTest::new);
+        testSmells.add(DependentTest::new);
     }
 
-    /**
-     * Factory method that provides a new instance of the TestSmellDetector
-     *
-     * @return new TestSmellDetector instance
-     */
-    public static TestSmellDetector createTestSmellDetector() {
-        return new TestSmellDetector();
+    public void setTestSmells(List<SmellFactory> testSmells) {
+        this.testSmells = testSmells;
     }
 
     /**
@@ -63,40 +64,45 @@ public class TestSmellDetector {
      * @return list of smell names
      */
     public List<String> getTestSmellNames() {
-        return testSmells.stream().map(AbstractSmell::getSmellName).collect(Collectors.toList());
+        return testSmells.stream()
+            .map(factory -> factory.createInstance(thresholds))
+            .map(AbstractSmell::getSmellName)
+            .collect(Collectors.toList());
     }
 
     /**
-     * Loads the java source code file into an AST and then analyzes it for the existence of the different types of test smells
+     * Loads the java source code file into an AST and then analyzes it for the existence of the different types of
+     * test smells
      */
     public TestFile detectSmells(TestFile testFile) throws IOException {
-        CompilationUnit testFileCompilationUnit=null, productionFileCompilationUnit=null;
+        CompilationUnit testFileCompilationUnit = null;
+        CompilationUnit productionFileCompilationUnit = null;
         FileInputStream testFileInputStream, productionFileInputStream;
 
-        if(!StringUtils.isEmpty(testFile.getTestFilePath())) {
+        if (!StringUtils.isEmpty(testFile.getTestFilePath())) {
             testFileInputStream = new FileInputStream(testFile.getTestFilePath());
-            testFileCompilationUnit = JavaParser.parse(testFileInputStream);
+            testFileCompilationUnit = Util.parseJava(testFileInputStream);
+            TypeDeclaration typeDeclaration = testFileCompilationUnit.getTypes().get(0);
+            testFile.setNumberOfTestMethods(typeDeclaration.getMethods().size());
         }
 
-        if(!StringUtils.isEmpty(testFile.getProductionFilePath())){
+        if (!StringUtils.isEmpty(testFile.getProductionFilePath())) {
             productionFileInputStream = new FileInputStream(testFile.getProductionFilePath());
-            productionFileCompilationUnit = JavaParser.parse(productionFileInputStream);
+            productionFileCompilationUnit = Util.parseJava(productionFileInputStream);
         }
 
-        initializeSmells();
-        for (AbstractSmell smell : testSmells) {
+        for (SmellFactory smellFactory : testSmells) {
+            AbstractSmell smell = smellFactory.createInstance(thresholds);
             try {
-                smell.runAnalysis(testFileCompilationUnit, productionFileCompilationUnit,testFile.getTestFileNameWithoutExtension(),testFile.getProductionFileNameWithoutExtension());
+                smell.runAnalysis(testFileCompilationUnit, productionFileCompilationUnit,
+                        testFile.getTestFileNameWithoutExtension(),
+                        testFile.getProductionFileNameWithoutExtension());
             } catch (FileNotFoundException e) {
                 testFile.addSmell(null);
                 continue;
             }
             testFile.addSmell(smell);
         }
-
         return testFile;
-
     }
-
-
 }
