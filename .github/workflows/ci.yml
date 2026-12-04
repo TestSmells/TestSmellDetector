@@ -11,21 +11,28 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Cancel superseded runs on pull requests only, so every push to master gets a complete build.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
-    name: Build and test (Java ${{ matrix.java }})
-    runs-on: ubuntu-latest
+    name: Build and test (Java ${{ matrix.java }}${{ matrix.os == 'windows-latest' && ', Windows' || '' }})
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        java: ['11', '17', '21']
+        os: [ubuntu-latest]
+        # The code targets Java 8, so test the oldest supported version as well as current LTS releases.
+        java: ['8', '11', '17', '21']
+        include:
+          # TestFileTest has path-handling tests that only run on Windows.
+          - os: windows-latest
+            java: '21'
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: ${{ matrix.java }}
@@ -35,8 +42,8 @@ jobs:
         run: mvn -B -ntp verify
 
       - name: Upload command-line jar
-        if: matrix.java == '21'
-        uses: actions/upload-artifact@v4
+        if: matrix.os == 'ubuntu-latest' && matrix.java == '21'
+        uses: actions/upload-artifact@v7
         with:
           name: tsdetect-jar
           path: target/*-jar-with-dependencies.jar
