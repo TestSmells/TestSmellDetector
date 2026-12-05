@@ -21,7 +21,12 @@ Visit the project website: https://testsmells.github.io/
 
 Running the jar with `--help` will print its usage.
 
-* A CSV input file always need to be given as parameter, specified with `-f`;
+* The files to analyse are given either as a CSV input file with `-f`, or as a project directory with `-p`:
+  * Each row of the CSV input file is `app,testFilePath,productionFilePath`. The production file path is optional.
+  * With `-p`, the tool scans every `src/test/java` and `src/androidTest/java` folder under the directory (single- and
+  multi-module Maven or Gradle projects). Test classes named `FooTest`, `FooTests`, `FooTestCase`, `FooIT` or `TestFoo`
+  are analysed, each paired with `Foo.java` in the same package under the module's `src/main/java` when it exists.
+  Build output folders such as `build` and `target` are skipped.
 * A detection threshold can also be specified. Possible values are `default` and `spadini`. The flag is `-t`.
 By default, the tool uses the thresholds that have been originally implemented; 
 with `spadini`, sensibility thresholds published by [Spadini et.al.] will be used.
@@ -29,8 +34,14 @@ with `spadini`, sensibility thresholds published by [Spadini et.al.] will be use
 given smell is present or not in the test; `numerical` will return instead the number of smelly instances detected.  
 
 ```
+java -jar TestSmellDetector.jar -p path/to/project -o results.csv
+```
+
+```
 Options:
   -f, --file PATH                  The csv input file
+  -p, --project DIRECTORY          A project directory to scan for test files,
+                                   instead of a csv input file
   -t, --thresholds [default|spadini]
                                    The threshold to use for the detection
   -g, --granularity [boolean|numerical]
