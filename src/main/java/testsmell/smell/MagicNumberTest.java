@@ -52,7 +52,7 @@ public class MagicNumberTest extends AbstractSmell {
                 testMethod.setSmell(false); //default value is false (i.e. no smell)
                 super.visit(n, arg);
 
-                testMethod.setSmell(magicCount >= thresholds.getMagicNumberTest());
+                testMethod.setSmell(magicCount > thresholds.getMagicNumberTest());
                 testMethod.addDataItem("MagicNumberCount", String.valueOf(magicCount));
                 smellyElementsSet.add(testMethod);
 
