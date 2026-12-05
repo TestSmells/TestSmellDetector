@@ -40,6 +40,7 @@ public class ProjectMonitoringInputGenerator {
     private static final Pattern TEST_PREFIX = Pattern.compile("^Test([A-Z].*)$");
 
     private final String applicationName;
+    private final String projectRoot;
     private final List<InputData> inputData = new ArrayList<>();
 
     public ProjectMonitoringInputGenerator(File directory) throws IOException {
@@ -48,6 +49,7 @@ public class ProjectMonitoringInputGenerator {
         }
         File root = directory.getCanonicalFile();
         applicationName = root.getName();
+        projectRoot = root.getPath();
 
         IOFileFilter javaFiles = FileFilterUtils.suffixFileFilter(".java");
         IOFileFilter keptDirectories = FileFilterUtils.notFileFilter(new NameFileFilter(SKIPPED_DIRECTORIES));
@@ -81,7 +83,7 @@ public class ProjectMonitoringInputGenerator {
                     .map(File::getPath)
                     .findFirst()
                     .orElse("");
-            return java.util.Optional.of(new InputData(applicationName, testFile.getPath(), productionPath));
+            return java.util.Optional.of(new InputData(applicationName, testFile.getPath(), productionPath, projectRoot));
         }
         return java.util.Optional.empty();
     }
@@ -120,8 +122,19 @@ public class ProjectMonitoringInputGenerator {
      */
     public List<String> getInputList() {
         return inputData.stream()
-                .map(input -> input.getApplication() + "," + input.getTestPath() + "," + input.getProductionPath())
+                .map(input -> csvField(input.getApplication()) + "," + csvField(input.getTestPath()) + ","
+                        + csvField(input.getProductionPath()))
                 .collect(Collectors.toList());
+    }
+
+    /**
+     * Quotes a field when it contains a comma, quote or line break (RFC 4180), doubling any quotes.
+     */
+    static String csvField(String value) {
+        if (value.contains(",") || value.contains("\"") || value.contains("\n") || value.contains("\r")) {
+            return "\"" + value.replace("\"", "\"\"") + "\"";
+        }
+        return value;
     }
 
     public String getText() {

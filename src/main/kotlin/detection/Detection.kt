@@ -10,13 +10,14 @@ import testsmell.TestSmellDetector
 class Detection(private val project: String,
                 private val testClassPath: String,
                 private val productionClassPath: String,
-                private val testSmellDetector: TestSmellDetector) {
+                private val testSmellDetector: TestSmellDetector,
+                private val projectRoot: String = "") {
 
     /**
      * Analyze a given pair and return a DetectionResult
      */
     fun detectSmells(getSmellValue: (AbstractSmell) -> Any): DetectionResult {
-        val testFile = TestFile(project, testClassPath, productionClassPath)
+        val testFile = TestFile(project, testClassPath, productionClassPath, projectRoot)
         val tempFile: TestFile = testSmellDetector.detectSmells(testFile)
 
         val smellLists: List<String> = testSmellDetector.testSmellNames

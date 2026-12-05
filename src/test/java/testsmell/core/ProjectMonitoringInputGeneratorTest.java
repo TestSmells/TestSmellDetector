@@ -107,6 +107,18 @@ class ProjectMonitoringInputGeneratorTest {
     }
 
     @Test
+    void quotesCsvFieldsThatNeedIt() throws IOException {
+        assertEquals("plain/path/CartTest.java", ProjectMonitoringInputGenerator.csvField("plain/path/CartTest.java"));
+        assertEquals("\"my,shop\"", ProjectMonitoringInputGenerator.csvField("my,shop"));
+        assertEquals("\"say \"\"hi\"\"\"", ProjectMonitoringInputGenerator.csvField("say \"hi\""));
+
+        project = tempDir.resolve("my,shop");
+        file("src/test/java/CartTest.java");
+        String row = new ProjectMonitoringInputGenerator(project.toFile()).getInputList().get(0);
+        assertTrue(row.startsWith("\"my,shop\",\""), row);
+    }
+
+    @Test
     void recognisesTestNamingConventions() {
         assertEquals(Collections.singletonList("Cart"), ProjectMonitoringInputGenerator.productionClassNames("CartTest"));
         assertEquals(Collections.singletonList("Cart"), ProjectMonitoringInputGenerator.productionClassNames("CartTests"));

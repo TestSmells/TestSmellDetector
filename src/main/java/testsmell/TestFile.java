@@ -8,6 +8,7 @@ import java.util.List;
 
 public class TestFile {
     private String app, testFilePath, productionFilePath;
+    private String projectRoot = "";
     private List<AbstractSmell> testSmells;
     private int numberOfTestMethods = 0;
 
@@ -36,6 +37,27 @@ public class TestFile {
         this.testFilePath = testFilePath;
         this.productionFilePath = productionFilePath;
         this.testSmells = new ArrayList<>();
+    }
+
+    /**
+     * @param projectRoot absolute path of the project directory. When given, relative paths are
+     *                    computed from it instead of by searching the file path for the project name.
+     */
+    public TestFile(String app, String testFilePath, String productionFilePath, String projectRoot) {
+        this(app, testFilePath, productionFilePath);
+        this.projectRoot = projectRoot == null ? "" : projectRoot;
+    }
+
+    /**
+     * Returns the path relative to the project root, or null when no root is known or the path is
+     * not inside it.
+     */
+    private String relativeToProjectRoot(String path) {
+        if (StringUtils.isEmpty(projectRoot)) {
+            return null;
+        }
+        String root = projectRoot.endsWith(File.separator) ? projectRoot : projectRoot + File.separator;
+        return path.startsWith(root) ? path.substring(root.length()) : null;
     }
 
     public void addSmell(AbstractSmell smell) {
@@ -83,6 +105,9 @@ public class TestFile {
      */
     public String getRelativeTestFilePath() {
         if (!StringUtils.isEmpty(testFilePath)) {
+            String fromRoot = relativeToProjectRoot(testFilePath);
+            if (fromRoot != null)
+                return fromRoot;
             int projectNameIndex = testFilePath.lastIndexOf(app);
             if (projectNameIndex == -1)
                 return "";
@@ -99,6 +124,9 @@ public class TestFile {
      */
     public String getRelativeProductionFilePath() {
         if (!StringUtils.isEmpty(productionFilePath)) {
+            String fromRoot = relativeToProjectRoot(productionFilePath);
+            if (fromRoot != null)
+                return fromRoot;
             int projectNameIndex = productionFilePath.lastIndexOf(app);
             if (projectNameIndex == -1)
                 return "";

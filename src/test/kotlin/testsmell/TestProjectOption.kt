@@ -37,6 +37,12 @@ class TestProjectOption {
         val cartTest = rows.first { it["TestClass"] == "CartTest.java" }
         Assertions.assertEquals("true", cartTest["EmptyTest"])
         Assertions.assertTrue(cartTest["ProductionFilePath"]!!.endsWith("Cart.java"))
+        // Paths are relative to the project root, even though the package (com.shop) contains the
+        // project name (shop) again.
+        Assertions.assertEquals("src/test/java/com/shop/CartTest.java",
+                cartTest["RelativeTestFilePath"]!!.replace(File.separatorChar, '/'))
+        Assertions.assertEquals("src/main/java/com/shop/Cart.java",
+                cartTest["RelativeProductionFilePath"]!!.replace(File.separatorChar, '/'))
         // Without a production class the test is still analysed; smells that need the class
         // (such as Eager Test) are reported as empty instead of failing the run.
         val checkoutTest = rows.first { it["TestClass"] == "CheckoutTest.java" }

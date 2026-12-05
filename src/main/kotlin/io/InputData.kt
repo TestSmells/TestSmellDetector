@@ -6,5 +6,7 @@ package io
 data class InputData(
         val application: String,
         val testPath: String,
-        val productionPath: String
+        val productionPath: String,
+        /** Absolute path of the project directory, when known (e.g. with --project) */
+        val projectRoot: String = ""
 )

@@ -61,7 +61,8 @@ class DetectorRunner : CliktCommand() {
                     project = input.application,
                     testClassPath = input.testPath,
                     productionClassPath = input.productionPath,
-                    testSmellDetector = TestSmellDetector(thresholdStrategy)
+                    testSmellDetector = TestSmellDetector(thresholdStrategy),
+                    projectRoot = input.projectRoot
             )
             val detectedSmell: DetectionResult = detection.detectSmells(granularityFunction)
             writer.writeResult(detectedSmell)
