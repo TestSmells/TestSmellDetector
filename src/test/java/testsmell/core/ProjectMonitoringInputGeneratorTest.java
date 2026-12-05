@@ -40,9 +40,15 @@ class ProjectMonitoringInputGeneratorTest {
                 input -> new File(input.getTestPath()).getName(), Function.identity()));
     }
 
-    private String production(Map<String, InputData> inputs, String testFileName) {
+    private String production(Map<String, InputData> inputs, String testFileName) throws IOException {
         String path = inputs.get(testFileName).getProductionPath();
-        return path.isEmpty() ? "" : project.relativize(Paths.get(path)).toString().replace(File.separatorChar, '/');
+        if (path.isEmpty()) {
+            return "";
+        }
+        // The generator reports canonical paths. Compare against the canonical project path, since a
+        // temporary folder can have more than one spelling (e.g. Windows short names like RUNNER~1).
+        Path canonicalProject = project.toFile().getCanonicalFile().toPath();
+        return canonicalProject.relativize(Paths.get(path)).toString().replace(File.separatorChar, '/');
     }
 
     @Test
