@@ -1,5 +1,6 @@
 package testsmell
 
+import com.github.ajalt.clikt.core.PrintMessage
 import com.github.ajalt.clikt.core.UsageError
 import com.github.doyaaaaaken.kotlincsv.dsl.csvReader
 import org.junit.jupiter.api.Assertions
@@ -59,5 +60,12 @@ class TestProjectOption {
         assertThrows<UsageError> {
             DetectorRunner().parse(listOf("--file", input.path, "--project", project.path))
         }
+    }
+
+    @Test
+    fun `version option prints the tool version`() {
+        val message = assertThrows<PrintMessage> { DetectorRunner().parse(listOf("--version")) }
+        // Classes run from the build output have no manifest version.
+        Assertions.assertEquals("TestSmellDetector development build", message.message)
     }
 }

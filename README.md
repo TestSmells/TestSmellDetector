@@ -37,6 +37,12 @@ given smell is present or not in the test; `numerical` will return instead the n
 java -jar TestSmellDetector.jar -p path/to/project -o results.csv
 ```
 
+The latest release can be downloaded from
+[the releases page](https://github.com/TestSmells/TestSmellDetector/releases/latest), or directly as
+<https://github.com/TestSmells/TestSmellDetector/releases/latest/download/TestSmellDetector.jar>.
+`java -jar TestSmellDetector.jar --version` prints the version of a jar. See [RELEASING.md](RELEASING.md) for how releases
+are made.
+
 ```
 Options:
   -f, --file PATH                  The csv input file

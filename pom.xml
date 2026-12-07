@@ -16,7 +16,8 @@
 
     <groupId>edu.rit.se.testsmells</groupId>
     <artifactId>TestSmellDetector</artifactId>
-    <version>0.1</version>
+    <!-- Development version. Releases set the real version from the git tag (see RELEASING.md). -->
+    <version>3.0.0-SNAPSHOT</version>
     <packaging>jar</packaging>
     <build>
         <plugins>
@@ -110,6 +111,8 @@
                                     <mainClass>
                                         testsmell.RunnerKt
                                     </mainClass>
+                                    <!-- Records the version in the manifest, read by the -version option -->
+                                    <addDefaultImplementationEntries>true</addDefaultImplementationEntries>
                                 </manifest>
                             </archive>
                             <descriptorRefs>

@@ -4,6 +4,7 @@ import com.github.ajalt.clikt.core.CliktCommand
 import com.github.ajalt.clikt.core.UsageError
 import com.github.ajalt.clikt.parameters.options.default
 import com.github.ajalt.clikt.parameters.options.option
+import com.github.ajalt.clikt.parameters.options.versionOption
 import com.github.ajalt.clikt.parameters.types.choice
 import com.github.ajalt.clikt.parameters.types.file
 import com.github.doyaaaaaken.kotlincsv.dsl.csvReader
@@ -18,6 +19,10 @@ import thresholds.Thresholds
 import java.io.File
 
 class DetectorRunner : CliktCommand() {
+    init {
+        versionOption(toolVersion(), message = { "TestSmellDetector $it" })
+    }
+
     private val inputFile: File? by option("-f", "--file", help = "The csv input file").file()
     private val projectDirectory: File? by option("-p", "--project",
             help = "A project directory to scan for test files, instead of a csv input file")
@@ -81,5 +86,11 @@ class DetectorRunner : CliktCommand() {
         }
     }
 }
+
+/**
+ * The version recorded in the jar's manifest at build time, or "development build" when running
+ * from compiled classes (for example in tests or an IDE).
+ */
+fun toolVersion(): String = DetectorRunner::class.java.`package`?.implementationVersion ?: "development build"
 
 fun main(args: Array<String>) = DetectorRunner().main(args)
