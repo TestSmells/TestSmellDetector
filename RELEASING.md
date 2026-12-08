@@ -47,6 +47,18 @@ The stable file name means this link always downloads the newest release:
 
 `java -jar TestSmellDetector.jar --version` prints the version of a downloaded jar.
 
+## How the workflow is protected
+
+The workflow has two jobs. **Build** compiles, tests and packages the release files with read-only
+access. **Publish** has permission to create releases, runs only for pushed tags, and doesn't check out
+or run any code: it only uploads the files Build produced. Pull requests that change the release
+process run Build and a read-only check of the files, never Publish.
+
+Tags are checked against the strict [semantic versioning](https://semver.org) pattern by
+[`.github/scripts/release-version.sh`](.github/scripts/release-version.sh), which also tests itself
+on every run (`release-version.sh --self-test`). Tags such as `v3.0`, `v01.2.3` or `v1.2.3-rc..1`
+are rejected before anything is built.
+
 ## If something goes wrong
 
 - **The workflow failed before publishing:** fix the problem on `master`, then move the tag to the
