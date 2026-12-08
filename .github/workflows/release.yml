@@ -1,0 +1,135 @@
+name: Release
+
+# Publishes a GitHub Release when a version tag is pushed, for example:
+#   git tag v3.0.0 && git push origin v3.0.0
+# Creating a release with a new tag on GitHub's web page also triggers it.
+# See RELEASING.md for the full process.
+
+on:
+  push:
+    tags: ['v*']
+  # Dry run on pull requests that change the release process: the build job runs, nothing is published.
+  pull_request:
+    paths:
+      - '.github/workflows/release.yml'
+      - '.github/scripts/release-version.sh'
+      - 'pom.xml'
+
+# Read-only by default. Only the publish job, which runs for tags and no pull request code, can write.
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build release files
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Check the tag rules
+        run: .github/scripts/release-version.sh --self-test
+
+      - name: Determine version
+        id: version
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$REF_TYPE" = "tag" ]; then TAG="$REF_NAME"; else TAG="v0.0.0-dryrun"; fi
+          .github/scripts/release-version.sh "$TAG" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "Building release files for $TAG"
+
+      - name: Set version in pom.xml
+        run: mvn -B -ntp versions:set -DnewVersion="${{ steps.version.outputs.version }}" -DgenerateBackupPoms=false
+
+      - name: Build and run tests
+        run: mvn -B -ntp verify
+
+      - name: Prepare release files
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir dist
+          cp "target/TestSmellDetector-$VERSION-jar-with-dependencies.jar" "dist/TestSmellDetector-$VERSION.jar"
+          # Stable name, so https://github.com/TestSmells/TestSmellDetector/releases/latest/download/TestSmellDetector.jar
+          # always points at the newest release.
+          cp "dist/TestSmellDetector-$VERSION.jar" dist/TestSmellDetector.jar
+          cd dist
+          sha256sum TestSmellDetector-"$VERSION".jar TestSmellDetector.jar > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          # The jar must report the version it is released as.
+          java -jar TestSmellDetector.jar --version | grep -Fx "TestSmellDetector $VERSION"
+
+      - name: Keep release files for the publish job
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-files
+          path: dist/
+          if-no-files-found: error
+
+  check-files:
+    name: Check release files (dry run)
+    needs: build
+    # Pull requests only: exercises the same download as the publish job, without write access.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download release files
+        uses: actions/download-artifact@v8
+        with:
+          name: release-files
+          path: dist
+
+      - name: Check files and checksums
+        run: |
+          ls -l dist
+          cd dist && sha256sum -c SHA256SUMS.txt
+
+  publish:
+    name: Publish GitHub Release
+    needs: build
+    # Tags only: pull requests never reach this job or its write permission.
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      # No checkout and no build: this job only publishes the files the build job produced.
+      - name: Download release files
+        uses: actions/download-artifact@v8
+        with:
+          name: release-files
+          path: dist
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.build.outputs.tag }}
+          PRERELEASE: ${{ needs.build.outputs.prerelease }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            # The release was created on GitHub's web page: attach the files to it.
+            gh release upload "$TAG" dist/* --clobber
+          else
+            flags=(--title "$TAG" --generate-notes --verify-tag)
+            if [ "$PRERELEASE" = "true" ]; then flags+=(--prerelease); fi
+            gh release create "$TAG" dist/* "${flags[@]}"
+          fi
